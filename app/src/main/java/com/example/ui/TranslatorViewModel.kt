@@ -15,6 +15,7 @@ import com.example.data.static.TenseCategory
 import com.example.data.static.TenseLesson
 import com.example.data.static.VocabularyWord
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -64,6 +65,7 @@ data class TranslatorUiState(
     val selectedTab: AppTab = AppTab.HOME,
     val direction: TranslationDirection = TranslationDirection.EN_TO_BN,
     val sourceText: String = "",
+    val isAutoTranslateEnabled: Boolean = true,
     val resultState: TranslationResultUiState = TranslationResultUiState.Idle(R.string.result_idle_hint),
     val wordSearchQuery: String = "",
     val selectedTenseCategory: TenseCategory? = null,
@@ -73,6 +75,7 @@ data class TranslatorUiState(
 class TranslatorViewModel(application: Application) : AndroidViewModel(application) {
     private val repository: TranslatorRepository
     private var translateJob: Job? = null
+    private var autoTranslateJob: Job? = null
 
     init {
         val db = AppDatabase.getInstance(application)
@@ -124,62 +127,127 @@ class TranslatorViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun onSourceTextChanged(text: String) {
+        autoTranslateJob?.cancel()
+        translateJob?.cancel()
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    sourceText = text,
+                    resultState = TranslationResultUiState.Idle(R.string.result_idle_hint)
+                )
+            }
+            return
+        }
+
         _uiState.update { it.copy(sourceText = text) }
+
+        if (_uiState.value.isAutoTranslateEnabled) {
+            val activeDirection = _uiState.value.direction
+            autoTranslateJob = viewModelScope.launch {
+                delay(500L)
+                performTranslation(trimmed, activeDirection)
+            }
+        }
     }
 
     fun onVoiceInputResult(spokenText: String) {
+        autoTranslateJob?.cancel()
         _uiState.update { it.copy(sourceText = spokenText) }
+        val trimmed = spokenText.trim()
+        if (trimmed.isNotEmpty() && _uiState.value.isAutoTranslateEnabled) {
+            performTranslation(trimmed, _uiState.value.direction)
+        }
+    }
+
+    fun toggleAutoTranslate() {
+        val nextEnabled = !_uiState.value.isAutoTranslateEnabled
+        _uiState.update { it.copy(isAutoTranslateEnabled = nextEnabled) }
+        if (nextEnabled) {
+            val trimmed = _uiState.value.sourceText.trim()
+            if (trimmed.isNotEmpty()) {
+                performTranslation(trimmed, _uiState.value.direction)
+            }
+        }
     }
 
     fun swapLanguages() {
+        autoTranslateJob?.cancel()
         translateJob?.cancel()
-        _uiState.update { current ->
-            val nextDirection = if (current.direction == TranslationDirection.EN_TO_BN) {
-                TranslationDirection.BN_TO_EN
-            } else {
-                TranslationDirection.EN_TO_BN
-            }
-            current.copy(
+        val current = _uiState.value
+        val nextDirection = if (current.direction == TranslationDirection.EN_TO_BN) {
+            TranslationDirection.BN_TO_EN
+        } else {
+            TranslationDirection.EN_TO_BN
+        }
+        val trimmed = current.sourceText.trim()
+        _uiState.update {
+            it.copy(
                 direction = nextDirection,
-                resultState = TranslationResultUiState.Idle(R.string.result_language_changed)
+                resultState = if (trimmed.isEmpty() || !it.isAutoTranslateEnabled) {
+                    TranslationResultUiState.Idle(R.string.result_language_changed)
+                } else {
+                    it.resultState
+                }
             )
+        }
+        if (trimmed.isNotEmpty() && current.isAutoTranslateEnabled) {
+            performTranslation(trimmed, nextDirection)
         }
     }
 
     fun selectLanguageSide(isLeftSide: Boolean) {
+        autoTranslateJob?.cancel()
         translateJob?.cancel()
-        _uiState.update { current ->
-            val englishFirst = current.direction == TranslationDirection.EN_TO_BN
-            val nextDirection = if (isLeftSide) {
-                if (englishFirst) TranslationDirection.EN_TO_BN else TranslationDirection.BN_TO_EN
-            } else {
-                if (englishFirst) TranslationDirection.BN_TO_EN else TranslationDirection.EN_TO_BN
-            }
-            if (nextDirection == current.direction) {
-                current
-            } else {
-                current.copy(
-                    direction = nextDirection,
-                    resultState = TranslationResultUiState.Idle(R.string.result_language_changed)
-                )
-            }
+        val current = _uiState.value
+        val englishFirst = current.direction == TranslationDirection.EN_TO_BN
+        val nextDirection = if (isLeftSide) {
+            if (englishFirst) TranslationDirection.EN_TO_BN else TranslationDirection.BN_TO_EN
+        } else {
+            if (englishFirst) TranslationDirection.BN_TO_EN else TranslationDirection.EN_TO_BN
+        }
+        if (nextDirection == current.direction) return
+
+        val trimmed = current.sourceText.trim()
+        _uiState.update {
+            it.copy(
+                direction = nextDirection,
+                resultState = if (trimmed.isEmpty() || !it.isAutoTranslateEnabled) {
+                    TranslationResultUiState.Idle(R.string.result_language_changed)
+                } else {
+                    it.resultState
+                }
+            )
+        }
+        if (trimmed.isNotEmpty() && current.isAutoTranslateEnabled) {
+            performTranslation(trimmed, nextDirection)
         }
     }
 
     fun translate() {
+        autoTranslateJob?.cancel()
         val currentState = _uiState.value
         val trimmedText = currentState.sourceText.trim()
         if (trimmedText.isEmpty()) {
             emitSnackbar(R.string.msg_enter_text)
             return
         }
+        performTranslation(trimmedText, currentState.direction)
+    }
 
-        val activeDirection = currentState.direction
+    private fun performTranslation(trimmedText: String, activeDirection: TranslationDirection) {
+        val currentResult = _uiState.value.resultState
+        if (currentResult is TranslationResultUiState.Success &&
+            currentResult.sourceText == trimmedText &&
+            currentResult.direction == activeDirection
+        ) {
+            return
+        }
+
         translateJob?.cancel()
         translateJob = viewModelScope.launch {
             _uiState.update { it.copy(resultState = TranslationResultUiState.Loading) }
             val outcome = repository.translate(trimmedText, activeDirection.pairCode)
-            // Ignore stale result if direction or text changed while loading
             val latestState = _uiState.value
             if (latestState.direction != activeDirection || latestState.sourceText.trim() != trimmedText) {
                 return@launch
@@ -199,6 +267,7 @@ class TranslatorViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun clearTranslation() {
+        autoTranslateJob?.cancel()
         translateJob?.cancel()
         _uiState.update {
             it.copy(

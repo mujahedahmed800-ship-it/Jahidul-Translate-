@@ -18,14 +18,16 @@
     <string name="btn_voice">Voice</string>
     <string name="btn_clear">Clear</string>
     <string name="btn_translate">Translate</string>
+    <string name="btn_auto_translate">Auto</string>
+    <string name="auto_translate_badge">Auto Translate</string>
     <string name="btn_copy">Copy</string>
     <string name="btn_listen">Listen</string>
     <string name="btn_share">Share</string>
     <string name="btn_favorite">Favorite</string>
 
     <string name="label_translation_result">Translation Result</string>
-    <string name="result_idle_hint">অনুবাদ এখানে দেখা যাবে…</string>
-    <string name="result_language_changed">ভাষা পরিবর্তন হয়েছে। Translate চাপুন।</string>
+    <string name="result_idle_hint">লিখলেই স্বয়ংক্রিয়ভাবে অনুবাদ এখানে দেখা যাবে…</string>
+    <string name="result_language_changed">ভাষা পরিবর্তন হয়েছে।</string>
     <string name="result_loading">অনুবাদ হচ্ছে…</string>
     <string name="result_not_found">অনুবাদ পাওয়া যায়নি। আবার চেষ্টা করুন।</string>
     <string name="result_network_error">ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।</string>

@@ -115,6 +115,20 @@ object LearningContent {
             exampleEn = "I love nature.",
             exampleBn = "আমি প্রকৃতিকে ভালোবাসি।",
             imageUrl = "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=300"
+        ),
+        VocabularyWord(
+            english = "Tree",
+            bangla = "গাছ",
+            exampleEn = "The green tree gives us shade.",
+            exampleBn = "সবুজ গাছ আমাদের ছায়া দেয়।",
+            imageUrl = "https://images.unsplash.com/photo-1502082553048-f009c37129b9?w=300"
+        ),
+        VocabularyWord(
+            english = "River",
+            bangla = "নদী",
+            exampleEn = "The river flows quietly.",
+            exampleBn = "নদীটি শান্তভাবে বয়ে চলে।",
+            imageUrl = "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=300"
         )
     )
 

@@ -140,6 +140,7 @@ class MainActivity : ComponentActivity() {
                     onSourceTextChanged = viewModel::onSourceTextChanged,
                     onSwapLanguages = viewModel::swapLanguages,
                     onSelectLanguageSide = viewModel::selectLanguageSide,
+                    onToggleAutoTranslate = viewModel::toggleAutoTranslate,
                     onTranslate = viewModel::translate,
                     onClear = viewModel::clearTranslation,
                     onVoiceInput = ::launchVoiceInput,
